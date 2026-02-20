@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loot Tracker - Terror</title>
+    
+    <style>
+        :root { 
+            --bg: #0b0f1a; --card: #161b2a; --accent: #38bdf8; 
+            --green: #22c55e; --red: #ef4444; --text: #e2e8f0; 
+            --text-dim: #94a3b8; --gold: #eab308;
+        }
+
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 15px; margin: 0; }
+        .main-layout { display: flex; gap: 15px; width: 100%; max-width: 1000px; }
+
+        .container { flex: 1.8; background: var(--card); padding: 18px; border-radius: 12px; border: 1px solid #2d3748; }
+        .sidebar { flex: 0.8; display: flex; flex-direction: column; gap: 12px; min-width: 260px; }
+        .side-card { background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid #2d3748; }
+
+        h2, h3 { color: var(--accent); margin: 0 0 12px 0; text-transform: uppercase; letter-spacing: 0.5px; font-size: 0.85rem; font-weight: 600; }
+
+        .tabs { display: flex; gap: 15px; margin-bottom: 12px; border-bottom: 1px solid #2d3748; }
+        .tab-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 8px 0; font-size: 13px; font-weight: 500; transition: 0.2s; }
+        .tab-btn.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+
+        .input-group { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
+        textarea, input[type="text"] { flex: 1; background: #0f172a; color: #fff; border: 1px solid #2d3748; border-radius: 6px; padding: 10px; font-size: 14px; outline: none; }
+        textarea { height: 180px; resize: none; }
+
+        .btn { width: 100%; padding: 10px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 13px; }
+        .btn-add { background: var(--accent); color: #000; width: 80px; height: 40px; }
+        .btn-save-session { background: var(--green); color: #000; margin-top: 10px; }
+        .btn-report { background: #4f46e5; color: #fff; margin-top: 5px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th { padding: 8px; text-align: left; color: var(--text-dim); font-size: 11px; border-bottom: 1px solid #2d3748; }
+        td { padding: 8px; font-size: 13px; border-bottom: 1px solid #1e2536; }
+
+        .price-row input { background: transparent; border: 1px solid #2d3748; color: var(--green); width: 100px; text-align: right; padding: 4px; border-radius: 4px; }
+        .price-abbr { font-size: 10px; color: var(--gold); font-weight: bold; margin-right: 5px; }
+
+        .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 99; backdrop-filter: blur(2px); }
+        .modal { display: none; position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid var(--accent); z-index: 100; width: 320px; }
+
+        #toast { visibility: hidden; background: var(--accent); color: #000; padding: 10px 20px; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); border-radius: 20px; font-weight: bold; z-index: 101; }
+        #toast.show { visibility: visible; animation: fade 3s; }
+        @keyframes fade { 0%, 100% {opacity: 0;} 10%, 90% {opacity: 1;} }
+
+        /* Estilo do Seletor de Char */
+        .char-controls { display: flex; gap: 5px; align-items: center; }
+        .char-btn { background: #1e2536; border: 1px solid #2d3748; color: white; border-radius: 4px; padding: 5px 8px; cursor: pointer; font-size: 12px; }
+        .char-btn:hover { background: #2d3748; }
+        .btn-del-char { color: var(--red); border-color: rgba(239, 68, 68, 0.3); }
+    </style>
+</head>
+<body>
+
+<div class="overlay" id="overlay" onclick="closeAllModals()"></div>
+
+<div id="customModal" class="modal">
+    <h3 id="modalTitle"></h3>
+    <input type="text" id="modalInput" style="display:none; width: 100%; margin-top:10px; background: #000; color: #fff; border: 1px solid #444; padding: 5px; box-sizing: border-box;">
+    <p id="modalText" style="font-size: 13px; color: var(--text-dim);"></p>
+    <div style="display: flex; gap: 8px; margin-top: 15px;">
+        <button class="btn" id="modalConfirmBtn" style="background: var(--accent);">Ok</button>
+        <button class="btn" style="background:#2d3748; color:#fff" onclick="closeAllModals()">Sair</button>
+    </div>
+</div>
+
+<div id="reportModal" class="modal" style="width: 400px;">
+    <h3>Relatório Completo</h3>
+    <textarea id="reportContent" readonly style="font-size: 11px; height: 250px; font-family: monospace;"></textarea>
+    <button class="btn" onclick="copiarRelatorio()" style="background: var(--accent); margin-top: 10px;">Copiar e Fechar</button>
+</div>
+
+<div id="toast">Ação concluída!</div>
+
+<div class="main-layout">
+    <div class="container">
+        <div class="tabs">
+            <button class="tab-btn active" id="tab-loot" onclick="showView('loot')">LOOT TRACKER</button>
+            <button class="tab-btn" id="tab-prices" onclick="showView('prices')">CONFIGURAR PREÇOS</button>
+        </div>
+
+        <div id="view-loot">
+            <div class="tabs" style="border:none; margin-top: 10px;">
+                <button class="tab-btn active" id="btn-ind" onclick="setModo('individual')">Item Único</button>
+                <button class="tab-btn" id="btn-mass" onclick="setModo('massa')">Log Inteiro</button>
+            </div>
+            <div id="input-area"></div>
+            <table>
+                <thead><tr><th>Item</th><th>Qtd</th><th>Valor Total</th><th style="width:30px"></th></tr></thead>
+                <tbody id="tabelaCorpo"></tbody>
+            </table>
+            
+            <div id="trashSection" style="display:none; margin-top:20px; border-top: 1px dashed #2d3748; padding-top: 10px;">
+                <h3 style="font-size: 10px; opacity: 0.6;">Lixeira 
+                    <span style="float: right;">
+                        <span style="color:var(--accent); cursor:pointer" onclick="restaurarTodos()">Restaurar Tudo</span> | 
+                        <span style="color:var(--red); cursor:pointer" onclick="esvaziarLixeira()">Esvaziar</span>
+                    </span>
+                </h3>
+                <table style="width:100%"><tbody id="tabelaLixeira" style="font-size:11px; opacity:0.5"></tbody></table>
+            </div>
+        </div>
+
+        <div id="view-prices" style="display:none;">
+            <h3>Gerenciar Preços</h3>
+            <div class="input-group">
+                <input type="text" id="newItemName" placeholder="Ex: star dust, shard, (tier: 7)">
+                <button class="btn btn-add" onclick="addItemManual()">ADD</button>
+            </div>
+            <div style="max-height: 400px; overflow-y: auto; border: 1px solid #2d3748; border-radius: 8px;">
+                <table>
+                    <thead><tr><th>Palavra-Chave / Item Base</th><th style="text-align:right">Preço Unitário</th><th style="width:30px"></th></tr></thead>
+                    <tbody id="tabelaPrecos"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div class="side-card">
+            <h3>Personagem</h3>
+            <div class="char-controls">
+                <select id="charSelect" onchange="trocarPersonagem()" style="flex: 1; background: #0f172a; color: #fff; border: 1px solid #2d3748; padding: 5px; border-radius: 4px;"></select>
+                <button class="char-btn" title="Novo Char" onclick="uiPrompt('Novo', 'Nome do char:', '', (v)=>createChar(v))">➕</button>
+                <button class="char-btn btn-del-char" title="Excluir Atual" onclick="confirmDeleteChar()">🗑️</button>
+            </div>
+        </div>
+
+        <div class="side-card" style="border-left: 4px solid var(--green)">
+            <h3>Sessão Atual</h3>
+            <span id="totalGeral" style="font-size: 24px; font-weight: 800; color: var(--green);">$ 0</span>
+            <button class="btn btn-save-session" onclick="uiConfirm('Arquivar', 'Salvar e limpar loot?', () => finalizeSession())">Arquivar Lucro</button>
+            <button class="btn btn-report" onclick="gerarRelatorio()">Relatório</button>
+        </div>
+
+        <div class="side-card">
+            <h3>Mensal (<span id="mesNome"></span>)</h3>
+            <span id="totalMensal" style="font-size: 18px; color: var(--accent); font-weight: bold;">$ 0</span>
+            <hr style="border: 0; border-top: 1px solid #2d3748; margin: 10px 0;">
+            <h3 style="font-size: 9px; opacity: 0.7;">TOTAL ACUMULADO</h3>
+            <span id="totalAcumulado" style="color: var(--gold); font-weight: bold;">$ 0</span>
+        </div>
+
+        <div class="side-card">
+            <div style="display:flex; justify-content: space-between;"><h3>Histórico</h3><span onclick="uiConfirm('Limpar', 'Apagar?', () => clearCharHistory())" style="color:var(--red); font-size:9px; cursor:pointer">LIMPAR</span></div>
+            <div id="listaHistorico" style="max-height: 150px; overflow-y: auto; font-size: 12px;"></div>
+        </div>
+
+        <div class="side-card" style="display: flex; gap: 8px; flex-direction: row; padding: 10px;">
+            <button class="btn" onclick="exportarDados()" style="background: #334155; color: white; font-size: 9px; padding: 5px;">EXPORTAR</button>
+            <button class="btn" onclick="importarDados()" style="background: #334155; color: white; font-size: 9px; padding: 5px;">IMPORTAR</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* 1. DADOS */
+    let appData = JSON.parse(localStorage.getItem('lootTracker_AppData')) || { "Principal": { loot: {}, trash: {}, history: [] } };
+    let currentChar = localStorage.getItem('lootTracker_CurrentChar') || "Principal";
+    let bancoPrecos = JSON.parse(localStorage.getItem('lootTracker_Precos')) || { "star dust": 10000, "shard": 150000 };
+
+    window.onload = () => { atualizarListaChars(); setModo('individual'); atualizarUI(); };
+
+    /* 2. NORMALIZAÇÃO */
+    function normalizarItem(nome) {
+        let n = nome.toLowerCase().trim();
+        n = n.replace(/^(a|an)\s+/, "");
+        n = n.replace(/s(\s|\(|$)/g, "$1");
+        if (n.endsWith('glas')) n = "glass"; 
+        if (n.includes("gemstone")) return "rough gemstone";
+        if (n.includes("shard")) return "shard";
+        return n;
+    }
+
+    /* 3. LÓGICA DE PREÇOS */
+    function getPrecoItem(nomeOriginal) {
+        let nomeNorm = normalizarItem(nomeOriginal);
+        if (bancoPrecos[nomeNorm] !== undefined) return bancoPrecos[nomeNorm];
+        for (let chave in bancoPrecos) {
+            if (nomeOriginal.toLowerCase().includes(chave)) return bancoPrecos[chave];
+        }
+        return 0;
+    }
+
+    /* 4. PROCESSAMENTO */
+    function processar() {
+        const input = document.getElementById('userInput');
+        const char = appData[currentChar];
+        if(!input || !input.value.trim()) return;
+
+        input.value.split('\n').forEach(l => {
+            let c = l.replace(/^\d{2}:\d{2}/, '').replace(/.*?recebeu:/i, '').trim().replace(/[.\]]+$/, '');
+            if (!c) return;
+
+            c.split(/, | e /).forEach(iStr => {
+                let m = iStr.trim().match(/^(\d+)\s+(.*)/);
+                let q = m ? parseInt(m[1]) : 1;
+                let nomeBruto = m ? m[2].trim() : iStr.trim();
+                let nomeUnificado = normalizarItem(nomeBruto);
+                
+                char.loot[nomeUnificado] = (char.loot[nomeUnificado] || 0) + q;
+                if (getPrecoItem(nomeUnificado) === 0 && bancoPrecos[nomeUnificado] === undefined) {
+                    bancoPrecos[nomeUnificado] = 0;
+                }
+            });
+        });
+        input.value = ''; salvar();
+    }
+
+    /* 5. UI */
+    function atualizarUI() {
+        const char = appData[currentChar];
+        if(!char) return;
+
+        const corpo = document.getElementById('tabelaCorpo');
+        const lixeira = document.getElementById('tabelaLixeira');
+        let totalSessao = 0;
+
+        corpo.innerHTML = '';
+        Object.keys(char.loot).sort().forEach(nome => {
+            let preco = getPrecoItem(nome);
+            const subtotal = char.loot[nome] * preco;
+            totalSessao += subtotal;
+            corpo.innerHTML += `<tr><td style="text-transform: capitalize;">${nome}</td><td>${char.loot[nome]}</td><td style="color:var(--green)">$ ${subtotal.toLocaleString('pt-br')}</td><td><span style="color:var(--red); cursor:pointer" onclick="moverLixeira('${nome.replace(/'/g,"\\'")}')">×</span></td></tr>`;
+        });
+        document.getElementById('totalGeral').innerText = "$ " + totalSessao.toLocaleString('pt-br');
+
+        const d = new Date();
+        let tMes = 0, tAcumulado = 0;
+        Object.values(appData).forEach(c => (c.history || []).forEach(e => tAcumulado += e.valor));
+        (char.history || []).forEach(e => { if (e.mes === d.getMonth() && e.ano === d.getFullYear()) tMes += e.valor; });
+        
+        document.getElementById('totalMensal').innerText = "$ " + tMes.toLocaleString('pt-br');
+        document.getElementById('totalAcumulado').innerText = "$ " + tAcumulado.toLocaleString('pt-br');
+        document.getElementById('mesNome').innerText = d.toLocaleString('pt-br', {month: 'long'}).toUpperCase();
+        document.getElementById('listaHistorico').innerHTML = (char.history || []).slice(0,10).map(e => `<div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid #1e2536"><span>${e.data}</span><span style="color:var(--green)">$ ${e.valor.toLocaleString('pt-br')}</span></div>`).join('');
+        
+        lixeira.innerHTML = '';
+        Object.keys(char.trash || {}).forEach(n => lixeira.innerHTML += `<tr><td>${n}</td><td style="text-align:right"><span style="color:var(--accent); cursor:pointer" onclick="restaurar('${n.replace(/'/g,"\\'")}')">↺</span></td></tr>`);
+        document.getElementById('trashSection').style.display = (char.trash && Object.keys(char.trash).length) ? 'block' : 'none';
+    }
+
+    /* 6. GERENCIAMENTO DE PERSONAGENS */
+    function confirmDeleteChar() {
+        const nomes = Object.keys(appData);
+        if (nomes.length <= 1) {
+            alert("Você não pode excluir o único personagem existente.");
+            return;
+        }
+        uiConfirm("Excluir Personagem", `Tem certeza que deseja apagar permanentemente o personagem "${currentChar}" e todo o histórico dele?`, () => {
+            delete appData[currentChar];
+            currentChar = Object.keys(appData)[0];
+            salvar();
+            atualizarListaChars();
+            showToast("Personagem excluído.");
+        });
+    }
+
+    function createChar(n) { 
+        n = n.trim();
+        if(!n) return;
+        if(appData[n]) { alert("Este nome já existe!"); return; }
+        appData[n] = { loot: {}, trash: {}, history: [] }; 
+        currentChar = n; 
+        salvar(); 
+        atualizarListaChars(); 
+    }
+
+    function trocarPersonagem() { currentChar = document.getElementById('charSelect').value; salvar(); }
+
+    function atualizarListaChars() { 
+        const s = document.getElementById('charSelect'); 
+        s.innerHTML = ''; 
+        Object.keys(appData).forEach(n => { 
+            const o = document.createElement('option'); o.value = n; o.innerText = n; 
+            if(n === currentChar) o.selected = true; s.appendChild(o); 
+        }); 
+    }
+
+    /* 7. PREÇOS */
+    function renderPrices() {
+        const corpo = document.getElementById('tabelaPrecos');
+        corpo.innerHTML = '';
+        Object.keys(bancoPrecos).sort().forEach(item => {
+            const safeId = item.replace(/[:\s()]/g,'-');
+            corpo.innerHTML += `<tr class="price-row"><td>${item}</td><td style="text-align:right"><span class="price-abbr" id="abbr-${safeId}">${abbreviate(bancoPrecos[item])}</span><input type="text" value="${bancoPrecos[item].toLocaleString('pt-br')}" oninput="updatePrice(this, '${item}')"></td><td><span style="color:var(--red); cursor:pointer" onclick="removePrice('${item}')">×</span></td></tr>`;
+        });
+    }
+
+    function updatePrice(el, item) {
+        let val = parseInt(el.value.replace(/\D/g, '')) || 0;
+        bancoPrecos[item] = val;
+        localStorage.setItem('lootTracker_Precos', JSON.stringify(bancoPrecos));
+        const safeId = item.replace(/[:\s()]/g,'-');
+        const span = document.getElementById(`abbr-${safeId}`);
+        if(span) span.innerText = abbreviate(val);
+        atualizarUI();
+    }
+
+    function abbreviate(n) {
+        if (n === 0) return "0dl";
+        let res = "", rem = n;
+        if (rem >= 1000000) { res += Math.floor(rem / 1000000) + "kk"; rem %= 1000000; }
+        if (rem >= 1000) { res += Math.floor(rem / 1000) + "k"; rem %= 1000; }
+        if (rem > 0 || res === "") res += rem + "dl";
+        return res;
+    }
+
+    /* 8. BACKUP */
+    function exportarDados() {
+        const data = { app: appData, precos: bancoPrecos };
+        const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `backup_loot_${new Date().toLocaleDateString()}.json`;
+        a.click();
+        showToast("Backup exportado!");
+    }
+
+    function importarDados() {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json';
+        input.onchange = e => {
+            const reader = new FileReader();
+            reader.onload = re => {
+                try {
+                    const content = JSON.parse(re.target.result);
+                    if (content.app && content.precos) {
+                        appData = content.app;
+                        bancoPrecos = content.precos;
+                        salvar();
+                        location.reload();
+                    }
+                } catch (err) { alert("Erro ao carregar arquivo."); }
+            };
+            reader.readAsText(e.target.files[0]);
+        };
+        input.click();
+    }
+
+    /* UTILITÁRIOS */
+    function showView(v) { 
+        document.getElementById('view-loot').style.display = v === 'loot' ? 'block' : 'none'; 
+        document.getElementById('view-prices').style.display = v === 'prices' ? 'block' : 'none';
+        document.getElementById('tab-loot').className = v === 'loot' ? 'tab-btn active' : 'tab-btn';
+        document.getElementById('tab-prices').className = v === 'prices' ? 'tab-btn active' : 'tab-btn';
+        if(v === 'prices') renderPrices();
+    }
+
+    function setModo(m) {
+        const area = document.getElementById('input-area');
+        document.getElementById('btn-ind').className = m === 'individual' ? 'tab-btn active' : 'tab-btn';
+        document.getElementById('btn-mass').className = m === 'massa' ? 'tab-btn active' : 'tab-btn';
+        area.innerHTML = m === 'massa' ? `<div class="input-group"><textarea id="userInput" placeholder="Cole o log..."></textarea><button class="btn btn-add" onclick="processar()">ADD</button></div>` : `<div class="input-group"><input type="text" id="userInput" placeholder="Ex: 10 star dusts" onkeypress="if(event.key==='Enter') processar()"><button class="btn btn-add" onclick="processar()">ADD</button></div>`;
+    }
+
+    function salvar() { localStorage.setItem('lootTracker_AppData', JSON.stringify(appData)); localStorage.setItem('lootTracker_CurrentChar', currentChar); localStorage.setItem('lootTracker_Precos', JSON.stringify(bancoPrecos)); atualizarUI(); }
+    function closeAllModals() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); document.getElementById('overlay').style.display = 'none'; }
+    function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.className = "show"; setTimeout(() => t.className = "", 3000); }
+    function uiPrompt(title, text, val, cb) { document.getElementById('modalTitle').innerText = title; document.getElementById('modalText').innerText = text; const input = document.getElementById('modalInput'); input.style.display = 'block'; input.value = val; document.getElementById('customModal').style.display = 'block'; document.getElementById('overlay').style.display = 'block'; document.getElementById('modalConfirmBtn').onclick = () => { if(input.value) cb(input.value); closeAllModals(); }; }
+    function uiConfirm(title, text, cb) { document.getElementById('modalTitle').innerText = title; document.getElementById('modalText').innerText = text; document.getElementById('modalInput').style.display = 'none'; document.getElementById('customModal').style.display = 'block'; document.getElementById('overlay').style.display = 'block'; document.getElementById('modalConfirmBtn').onclick = () => { cb(); closeAllModals(); }; }
+    function moverLixeira(i) { appData[currentChar].trash[i] = appData[currentChar].loot[i]; delete appData[currentChar].loot[i]; salvar(); }
+    function restaurar(i) { appData[currentChar].loot[i] = appData[currentChar].trash[i]; delete appData[currentChar].trash[i]; salvar(); }
+    function restaurarTodos() { const char = appData[currentChar]; Object.keys(char.trash).forEach(i => char.loot[i] = char.trash[i]); char.trash = {}; salvar(); }
+    function esvaziarLixeira() { appData[currentChar].trash = {}; salvar(); }
+    function clearCharHistory() { appData[currentChar].history = []; salvar(); }
+    function finalizeSession() { const char = appData[currentChar]; let total = Object.keys(char.loot).reduce((acc, i) => acc + (char.loot[i] * getPrecoItem(i)), 0); if (total <= 0) return; const d = new Date(); if(!char.history) char.history = []; char.history.unshift({ data: d.toLocaleDateString('pt-br'), mes: d.getMonth(), ano: d.getFullYear(), valor: total }); char.loot = {}; char.trash = {}; salvar(); showToast("Arquivado!"); }
+    function gerarRelatorio() { const char = appData[currentChar]; let rel = `--- RELATÓRIO: ${currentChar.toUpperCase()} ---\n\n`; Object.keys(char.loot).forEach(i => rel += `${char.loot[i]}x ${i}\n`); document.getElementById('reportContent').value = rel; document.getElementById('reportModal').style.display = 'block'; document.getElementById('overlay').style.display = 'block'; }
+    function copiarRelatorio() { document.getElementById('reportContent').select(); document.execCommand('copy'); showToast("Copiado!"); closeAllModals(); }
+    function addItemManual() { const input = document.getElementById('newItemName'); const nome = input.value.trim().toLowerCase(); if (!nome) return; if (bancoPrecos[nome] !== undefined) { alert(`Já existe!`); input.value = ''; return; } bancoPrecos[nome] = 0; input.value = ''; renderPrices(); salvar(); showToast("Adicionado!"); }
+    function removePrice(item) { if(confirm(`Remover "${item}"?`)) { delete bancoPrecos[item]; renderPrices(); salvar(); } }
+</script>
+</body>
+</html>
